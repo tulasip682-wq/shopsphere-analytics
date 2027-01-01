@@ -1,8 +1,11 @@
 {
   "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/index.html"
-    }
+    { "source": "/auth/(.*)", "destination": "/api/index?__path=/auth/$1" },
+    { "source": "/orders/(.*)", "destination": "/api/index?__path=/orders/$1" },
+    { "source": "/orders", "destination": "/api/index?__path=/orders" },
+    { "source": "/analytics/(.*)", "destination": "/api/index?__path=/analytics/$1" },
+    { "source": "/health", "destination": "/api/index?__path=/health" },
+    { "source": "/api/test", "destination": "/api/index?__path=/api/test" },
+    { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
