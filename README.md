@@ -1,6 +1,6 @@
 # ShopSphere Analytics Dashboard
 
-A full-stack sales analytics dashboard developed using the MERN stack. This project helps monitor sales performance, revenue, customer details, and order analytics in real time. It was built to practice full-stack web development, API integration, authentication, database management, and deployment.
+A full-stack sales analytics dashboard developed using the MERN stack. This project helps monitor sales performance, revenue, customer details, and order analytics in real time, with full-stack deployment on Vercel and an automatic in-memory demo fallback for zero-config local development.
 
 ---
 
@@ -10,22 +10,26 @@ A full-stack sales analytics dashboard developed using the MERN stack. This proj
 https://shopsphere-analytics.vercel.app
 
 **Backend API:**  
-https://shopsphere-analytics-iyfq.onrender.com
+https://shopsphere-analytics.vercel.app  
+- Health Check: https://shopsphere-analytics.vercel.app/health  
+- API Test: https://shopsphere-analytics.vercel.app/api/test
 
 ---
 
 ## Features
 
-- Admin Login Authentication
-- JWT Authentication
+- Admin Login Authentication (`bcryptjs` + plaintext legacy compatibility)
+- JWT Authentication (`1h` expiration, raw or `Bearer` token support)
+- Automatic Demo Admin Seeding (`admin@shopsphere.com` / `admin123`)
+- In-Memory Demo Store Fallback when `MONGO_URI` is not set
 - Sales Analytics Dashboard
 - Revenue Summary
 - Monthly Sales Analytics
 - Top Customers Analytics
 - Order Management
-- Real-time Updates using Socket.IO
+- Real-time Updates using Socket.IO (local/persistent server environments)
 - Responsive User Interface
-- MongoDB Atlas Integration
+- MongoDB Atlas Integration & Vercel Full-Stack Deployment
 
 ---
 
@@ -41,16 +45,14 @@ https://shopsphere-analytics-iyfq.onrender.com
 - Node.js
 - Express.js
 - Socket.IO
-- JWT
-- Bcrypt.js
+- JWT (`jsonwebtoken`)
+- Bcrypt.js (`bcryptjs`)
 
 ### Database
-- MongoDB Atlas
-- Mongoose
+- MongoDB Atlas & Mongoose (with automatic in-memory demo fallback when `MONGO_URI` is unset)
 
 ### Deployment
-- Vercel
-- Render
+- Vercel (Vite Frontend + Express Serverless API via `frontend/api/index.js` & `frontend/vercel.json`)
 
 ---
 
@@ -60,13 +62,25 @@ https://shopsphere-analytics-iyfq.onrender.com
 shopsphere-analytics
 │
 ├── frontend
+│   ├── api
+│   │   ├── _backend          # Express app & routes bundled for Vercel Serverless Functions
+│   │   ├── index.js          # Vercel serverless entrypoint
+│   │   └── package.json
 │   ├── public
 │   ├── src
+│   │   ├── components
+│   │   ├── pages
+│   │   ├── services
+│   │   └── styles
 │   ├── package.json
+│   ├── vercel.json           # API & SPA rewrites
 │   └── vite.config.js
 │
 ├── backend
 │   ├── config
+│   │   ├── db.js             # MongoDB connection + in-memory fallback + admin seeding
+│   │   ├── jwt.js            # JWT secret helper
+│   │   └── memoryStore.js    # In-memory demo store with sample orders
 │   ├── middleware
 │   ├── models
 │   ├── routes
@@ -84,31 +98,19 @@ shopsphere-analytics
 
 ```bash
 git clone https://github.com/tulasip682-wq/shopsphere-analytics.git
-```
-
-Move into the project folder.
-
-```bash
 cd shopsphere-analytics
 ```
 
 ---
 
-## Backend Setup
-
-Move to the backend folder.
+## Backend Setup (Local)
 
 ```bash
 cd backend
-```
-
-Install dependencies.
-
-```bash
 npm install
 ```
 
-Create a `.env` file.
+*(Optional)* Create a `.env` file in `backend/` to connect MongoDB Atlas instead of the built-in in-memory demo store:
 
 ```env
 PORT=3000
@@ -116,39 +118,38 @@ MONGO_URI=your_mongodb_connection_string
 JWT_SECRET=your_secret_key
 ```
 
-Start the backend.
+Start the backend:
 
 ```bash
 npm start
 ```
 
+The backend runs on `http://localhost:3000` (health check: `http://localhost:3000/health`).
+
 ---
 
-## Frontend Setup
+## Frontend Setup (Local)
 
-Open another terminal.
+Open another terminal:
 
 ```bash
 cd frontend
-```
-
-Install dependencies.
-
-```bash
 npm install
 ```
 
-Create a `.env` file.
+*(Optional)* Create a `.env` file in `frontend/` (defaults to `http://localhost:3000` in development):
 
 ```env
 VITE_API_URL=http://localhost:3000
 ```
 
-Run the frontend.
+Run the frontend:
 
 ```bash
 npm run dev
 ```
+
+Open `http://localhost:5173/`.
 
 ---
 
@@ -168,6 +169,18 @@ admin123
 
 ---
 
+## Deployment (Vercel)
+
+Both the frontend and Express API are deployed together on **Vercel** from the `frontend` directory:
+
+- **Rewrites:** Configured in `frontend/vercel.json` to route `/auth/*`, `/orders*`, `/analytics/*`, `/health`, and `/api/test` to `frontend/api/index.js`, and all other routes to `/index.html`.
+- **Environment Variables on Vercel:**
+  - `VITE_API_URL` = `https://shopsphere-analytics.vercel.app`
+  - *(Optional)* `MONGO_URI` = your MongoDB Atlas connection string (uses in-memory demo store if omitted)
+  - *(Optional)* `JWT_SECRET` = production JWT signing secret
+
+---
+
 ## API Endpoints
 
 ### Authentication
@@ -180,18 +193,26 @@ POST /auth/create-admin
 ### Orders
 
 ```
-GET /orders
+GET  /orders
 POST /orders
 POST /orders/bulk
-GET /orders/count
+GET  /orders/count
+GET  /orders/recent
 ```
 
-### Analytics
+### Analytics (Admin JWT Required)
 
 ```
 GET /analytics/revenue
 GET /analytics/monthly-sales
 GET /analytics/top-customers
+```
+
+### Health & Test
+
+```
+GET /health
+GET /api/test
 ```
 
 ---
@@ -200,13 +221,12 @@ GET /analytics/top-customers
 
 - Building a full-stack MERN application
 - Creating REST APIs with Express.js
-- Connecting MongoDB Atlas using Mongoose
-- Implementing JWT Authentication
+- Connecting MongoDB Atlas using Mongoose (and designing an in-memory fallback)
+- Implementing JWT & Bcrypt authentication
 - Using Socket.IO for real-time updates
 - Connecting frontend and backend using Axios
 - Managing environment variables
-- Deploying backend on Render
-- Deploying frontend on Vercel
+- Deploying both frontend and Express API on Vercel
 - Using Git and GitHub for version control
 
 ---
