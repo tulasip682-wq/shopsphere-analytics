@@ -18,6 +18,9 @@ module.exports = (io) => {
   // Bulk create orders
   router.post("/bulk", async (req, res) => {
     try {
+      if (!Array.isArray(req.body)) {
+        return res.status(400).json({ error: "Request body must be an array of orders" });
+      }
       const orders = await Order.insertMany(req.body);
       io.emit("newOrder");
       res.json(orders);

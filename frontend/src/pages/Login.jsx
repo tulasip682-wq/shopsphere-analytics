@@ -8,24 +8,45 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
-  const login = async () => {
+  const login = async (e) => {
+    if (e) {
+      e.preventDefault();
+    }
+
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !password) {
+      setError("Please enter both email address and password.");
+      return;
+    }
+
     setIsLoading(true);
     setError("");
-    
+
     try {
-      const res = await api.post("/auth/login", { email, password });
+      const res = await api.post("/auth/login", {
+        email: trimmedEmail,
+        password
+      });
+
+      if (!res.data?.token) {
+        setError("Invalid server response. Please check your API URL configuration.");
+        return;
+      }
+
       localStorage.setItem("token", res.data.token);
       window.location.href = "/dashboard";
     } catch (err) {
-      setError("Invalid credentials. Please try again.");
+      if (err.response?.status === 401) {
+        setError("Invalid credentials. Please try again.");
+      } else if (err.response?.data?.message) {
+        setError(err.response.data.message);
+      } else if (!err.response) {
+        setError("Unable to connect to the server. Please make sure the backend is running.");
+      } else {
+        setError("Login failed. Please try again later.");
+      }
     } finally {
       setIsLoading(false);
-    }
-  };
-
-  const handleKeyPress = (e) => {
-    if (e.key === 'Enter') {
-      login();
     }
   };
 
@@ -36,8 +57,8 @@ export default function Login() {
           <h1>ShopSphere</h1>
           <p>Analytics Dashboard</p>
         </div>
-        
-        <div className="login-form">
+
+        <form className="login-form" onSubmit={login}>
           <div className="form-group">
             <label htmlFor="email">Email Address</label>
             <input
@@ -47,10 +68,9 @@ export default function Login() {
               placeholder="admin@shopsphere.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              onKeyPress={handleKeyPress}
             />
           </div>
-          
+
           <div className="form-group">
             <label htmlFor="password">Password</label>
             <div className="password-wrapper">
@@ -61,27 +81,27 @@ export default function Login() {
                 placeholder="Enter your password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                onKeyPress={handleKeyPress}
               />
-              <button 
-                type="button" 
+              <button
+                type="button"
                 className="password-toggle"
+                aria-label={showPassword ? "Hide password" : "Show password"}
                 onClick={() => setShowPassword(!showPassword)}
               >
                 {showPassword ? "🙈" : "👁️"}
               </button>
             </div>
           </div>
-          
+
           {error && (
             <div className="login-error">
               ⚠️ {error}
             </div>
           )}
-          
-          <button 
-            className="login-btn" 
-            onClick={login}
+
+          <button
+            type="submit"
+            className="login-btn"
             disabled={isLoading}
           >
             {isLoading ? (
@@ -93,14 +113,14 @@ export default function Login() {
               "Sign In"
             )}
           </button>
-          
+
           <div className="login-footer">
             <p>Demo credentials: admin@shopsphere.com / admin123</p>
             <p>
               Need help? <a href="#">Contact Support</a>
             </p>
           </div>
-        </div>
+        </form>
       </div>
     </div>
   );

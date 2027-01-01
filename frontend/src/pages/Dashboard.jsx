@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import RevenueCard from "../components/RevenueCard";
 import MonthlySales from "../components/MonthlySales";
 import TopCustomers from "../components/TopCustomers";
@@ -14,9 +14,67 @@ export default function Dashboard() {
   });
   const [recentOrders, setRecentOrders] = useState([]);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [realtimeUpdates, setRealtimeUpdates] = useState(0);
   const [loading, setLoading] = useState(true);
   const [ordersLoading, setOrdersLoading] = useState(true);
+
+  const loadStats = useCallback(async () => {
+    try {
+      const [revenueRes, ordersRes] = await Promise.all([
+        api.get("/analytics/revenue"),
+        api.get("/orders")
+      ]);
+
+      const ordersArray = Array.isArray(ordersRes.data) ? ordersRes.data : [];
+      const totalOrders = ordersArray.length;
+
+      // Calculate total revenue from completed orders
+      const totalRevenue = ordersArray
+        .filter((order) => order.status === "completed")
+        .reduce((sum, order) => sum + (order.amount || 0), 0);
+
+      // Count unique customers
+      const uniqueCustomers = [...new Set(ordersArray.map((order) => order.customerName))].length;
+      setStats({
+        revenue: revenueRes.data?.total ?? totalRevenue ?? 0,
+        orders: totalOrders,
+        customers: uniqueCustomers,
+        growth: "+12.5%"
+      });
+    } catch (error) {
+      console.error("Error loading stats:", error);
+      // Fallback values
+      setStats({
+        revenue: 129200,
+        orders: 8,
+        customers: 5,
+        growth: "+12.5%"
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const loadRecentOrders = useCallback(async () => {
+    try {
+      setOrdersLoading(true);
+      const res = await api.get("/orders");
+
+      if (Array.isArray(res.data) && res.data.length > 0) {
+        // Sort by date (newest first) and take first 5
+        const sortedOrders = [...res.data]
+          .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+          .slice(0, 5);
+
+        setRecentOrders(sortedOrders);
+      } else {
+        setRecentOrders([]);
+      }
+    } catch (error) {
+      console.error("Error loading recent orders:", error);
+    } finally {
+      setOrdersLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (!localStorage.getItem("token")) {
@@ -27,75 +85,19 @@ export default function Dashboard() {
     // Load initial data
     loadStats();
     loadRecentOrders();
-    
+
     // Set up real-time updates
-    socket.on("newOrder", () => {
-      setRealtimeUpdates(prev => prev + 1);
+    const handleNewOrder = () => {
       loadStats();
       loadRecentOrders();
-    });
+    };
+    socket.on("newOrder", handleNewOrder);
 
     return () => {
-      socket.off("newOrder");
+      socket.off("newOrder", handleNewOrder);
     };
-  }, []);
+  }, [loadStats, loadRecentOrders]);
 
-  const loadStats = async () => {
-    try {
-      const [revenueRes, ordersRes] = await Promise.all([
-        api.get("/analytics/revenue"),
-        api.get("/orders")
-      ]);
-      
-      const ordersArray = Array.isArray(ordersRes.data) ? ordersRes.data : [];
-      const totalOrders = ordersArray.length;
-      
-      // Calculate total revenue from completed orders
-      const totalRevenue = ordersArray
-        .filter(order => order.status === "completed")
-        .reduce((sum, order) => sum + (order.amount || 0), 0);
-      
-      // Count unique customers
-       const uniqueCustomers = [...new Set(ordersArray.map(order => order.customerName))].length;      
-      setStats({
-        revenue: revenueRes.data?.total || totalRevenue || 0,
-        orders: totalOrders,
-        customers: uniqueCustomers,
-        growth: "+12.5%"
-      });
-      setLoading(false);
-    } catch (error) {
-      console.error("Error loading stats:", error);
-      // Fallback values
-      setStats({
-        revenue: 129200,
-        orders: 8,
-        customers: 5,
-        growth: "+12.5%"
-      });
-      setLoading(false);
-    }
-  };
-
-  const loadRecentOrders = async () => {
-    try {
-      setOrdersLoading(true);
-      const res = await api.get("/orders");
-      
-      if (Array.isArray(res.data) && res.data.length > 0) {
-        // Sort by date (newest first) and take first 5
-        const sortedOrders = res.data
-          .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
-          .slice(0, 5);
-        
-        setRecentOrders(sortedOrders);
-      }
-      setOrdersLoading(false);
-    } catch (error) {
-      console.error("Error loading recent orders:", error);
-      setOrdersLoading(false);
-    }
-  };
   const handleLogout = () => {
     localStorage.removeItem("token");
     window.location.href = "/";
@@ -104,12 +106,9 @@ export default function Dashboard() {
   // Format date to YYYY-MM-DD
   const formatDate = (dateString) => {
     if (!dateString) return "N/A";
-    try {
-      const date = new Date(dateString);
-      return date.toISOString().split('T')[0];
-    } catch (e) {
-      return "N/A";
-    }
+    const date = new Date(dateString);
+    if (Number.isNaN(date.getTime())) return "N/A";
+    return date.toISOString().split("T")[0];
   };
 
   // Format currency
@@ -122,7 +121,7 @@ export default function Dashboard() {
     if (id && id.toString) {
       return `#ORD-${id.toString().slice(-6).toUpperCase()}`;
     }
-    return `#ORD-${String(index + 1).padStart(3, '0')}`;
+    return `#ORD-${String(index + 1).padStart(3, "0")}`;
   };
 
   return (
@@ -131,8 +130,9 @@ export default function Dashboard() {
       <nav className="navbar">
         <div className="navbar-content">
           <div className="brand">
-            <button 
+            <button
               className="menu-toggle"
+              aria-expanded={isSidebarOpen}
               onClick={() => setIsSidebarOpen(!isSidebarOpen)}
             >
               ☰
@@ -140,18 +140,18 @@ export default function Dashboard() {
             <div className="brand-logo">S</div>
             <div className="brand-text">ShopSphere</div>
           </div>
-          
+
           <div className="nav-right">
             <div className="real-time-badge">
               <span className="pulse"></span>
               Live Updates
             </div>
-            
+
             <button className="notification-bell">
               🔔
               <span className="notification-badge"></span>
             </button>
-            
+
             <div className="user-profile">
               <div className="avatar">A</div>
               <div>
@@ -159,7 +159,7 @@ export default function Dashboard() {
                 <div className="font-sm text-gray">Administrator</div>
               </div>
             </div>
-            
+
             <button className="logout-btn" onClick={handleLogout}>
               Logout
             </button>
@@ -239,7 +239,7 @@ export default function Dashboard() {
         </div>
 
         {/* Revenue Card */}
-        <div style={{ marginBottom: '32px' }}>
+        <div style={{ marginBottom: "32px" }}>
           <RevenueCard />
         </div>
 
@@ -247,9 +247,9 @@ export default function Dashboard() {
         <div className="table-card">
           <div className="chart-header">
             <h3>Recent Orders</h3>
-            <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-              <button 
-                className="btn btn-primary" 
+            <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
+              <button
+                className="btn btn-primary"
                 onClick={loadRecentOrders}
                 disabled={ordersLoading}
               >
@@ -257,7 +257,7 @@ export default function Dashboard() {
               </button>
             </div>
           </div>
-          
+
           <div className="table-container">
             {ordersLoading ? (
               <div className="loading-state">
@@ -268,8 +268,8 @@ export default function Dashboard() {
               <div className="empty-state">
                 <div className="empty-icon">🛒</div>
                 <p>No orders found</p>
-                <p className="text-gray">No recent orders available.</p>             
-                </div>
+                <p className="text-gray">No recent orders available.</p>
+              </div>
             ) : (
               <table className="data-table">
                 <thead>
